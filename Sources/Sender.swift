@@ -1,7 +1,8 @@
 // MicBridge Sender — runs on the MacBook Air.
-// Advertises itself on the LAN via Bonjour. Receivers stay connected all the time
-// and send a one-byte command when they need audio: "S" turns the microphone on,
-// "P" turns it off. The microphone is on while at least one receiver wants it.
+// Advertises itself on the LAN via Bonjour. One receiver stays connected all the time
+// and sends a one-byte command when it needs audio: "S" turns the microphone on,
+// "P" turns it off. Only one receiver connection is accepted at a time; any extra
+// connection is rejected, so audio can only ever go to a single peer.
 //
 // Wire format, sender → receiver, as framed messages:
 //   "H" + UInt32 LE sample rate          sent each time the mic starts
@@ -70,6 +71,13 @@ final class Sender {
             guard let self else { return }
             switch state {
             case .ready:
+                // One receiver at a time: reject (and hang up on) any additional peer,
+                // so a second connection can never request or receive the microphone.
+                guard self.clients.isEmpty else {
+                    log("rejected extra receiver connection: \(conn.endpoint) (already connected: \(self.clients.values.first!.endpoint))")
+                    conn.cancel()
+                    return
+                }
                 log("receiver connected: \(conn.endpoint)")
                 self.clients[id] = conn
                 self.readCommands(conn)

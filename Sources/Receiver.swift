@@ -19,6 +19,11 @@ func log(_ msg: String) {
 }
 
 let serviceType = "_micbridge._tcp"
+// Sender-supplied values are untrusted: only standard audio rates and short, even
+// audio frames are accepted, and incomplete data is never buffered without bound.
+let allowedSampleRates: Set<UInt32> = [8000, 11025, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000]
+let maxAudioFrameLength = 16384
+let maxPendingLength = 65536
 var host: String?
 var port: UInt16 = 50555
 var deviceMatch = "BlackHole"
@@ -116,6 +121,7 @@ final class RingBuffer {
 
     func write(_ samples: [Float]) {
         os_unfair_lock_lock(&lock); defer { os_unfair_lock_unlock(&lock) }
+        guard !buf.isEmpty else { return }  // zero-rate guard: never divide/modulo by zero
         for s in samples {
             buf[writeIdx] = s
             writeIdx = (writeIdx + 1) % buf.count
@@ -362,6 +368,9 @@ final class Receiver {
 
     private func handle(_ data: Data) {
         pending.append(data)
+        guard pending.count <= maxPendingLength else {
+            log("bad data from sender — buffered data too large"); disconnect(); return
+        }
         var samples: [Float] = []
         var consumed = 0
         var newRate: Double?
@@ -370,11 +379,13 @@ final class Receiver {
                 let type = raw[consumed]
                 let value = UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: consumed + 1, as: UInt32.self))
                 if type == UInt8(ascii: "H") {
+                    guard allowedSampleRates.contains(value) else { consumed = -1; break }
                     newRate = Double(value)
                     samples.removeAll()
                     consumed += 5
                 } else if type == UInt8(ascii: "A") {
                     let len = Int(value)
+                    guard len > 0, len % 2 == 0, len <= maxAudioFrameLength else { consumed = -1; break }
                     guard raw.count - consumed >= 5 + len else { break }
                     for i in 0..<len / 2 {
                         let s = raw.loadUnaligned(fromByteOffset: consumed + 5 + i * 2, as: Int16.self)
