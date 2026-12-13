@@ -1,7 +1,5 @@
 # MicBridge
 
-English | [简体中文](README.zh-CN.md)
-
 Use one Mac's microphone (say, a MacBook Air) as the audio input of another Mac on the same LAN that has none (say, a Mac mini). As soon as an app on the Mac mini starts recording, the MacBook's microphone switches on automatically.
 
 ## How it works
@@ -31,7 +29,7 @@ An app on the Mac mini starts recording from BlackHole
 
 ```bash
 brew install --cask blackhole-2ch
-git clone https://github.com/iecht/micbridge.git && cd micbridge
+git clone https://github.com/ehasan28/micbridge.git && cd micbridge
 ./install.sh receiver
 ```
 
@@ -42,7 +40,7 @@ git clone https://github.com/iecht/micbridge.git && cd micbridge
 **Sender (MacBook Air)**
 
 ```bash
-git clone https://github.com/iecht/micbridge.git && cd micbridge
+git clone https://github.com/ehasan28/micbridge.git && cd micbridge
 ./install.sh sender
 ```
 
